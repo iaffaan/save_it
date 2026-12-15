@@ -52,9 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.phi.nance.domain.model.sumMoney
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.ui.components.TransactionItem
-import com.phi.nance.ui.components.formatAmount
+import com.phi.nance.ui.components.formatCurrency
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -389,7 +390,7 @@ private fun HourlyBreakdown(
             fontWeight = FontWeight.SemiBold
         )
         hourlyMap.entries.sortedBy { it.key }.forEach { (hour, txs) ->
-            val total = txs.sumOf { it.amount }
+            val total = txs.sumMoney { it.amount }
             val label = SimpleDateFormat("h a", Locale.getDefault()).format(
                 Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, hour) }.time
             )
@@ -403,7 +404,7 @@ private fun HourlyBreakdown(
             ) {
                 Text(label, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "${txs.size} tx · $currency ${formatAmount(total)}",
+                    "${txs.size} tx · ${formatCurrency(total, currency)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

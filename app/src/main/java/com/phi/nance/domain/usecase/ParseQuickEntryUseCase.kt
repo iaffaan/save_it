@@ -3,71 +3,57 @@ package com.phi.nance.domain.usecase
 import com.phi.nance.domain.model.Category
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
+import java.math.BigDecimal
 
-/**
- * Parses quick-entry strings into a Transaction.
- * Tokens can appear in any order:
- *   amount  — one or more digits, optional decimal, optional leading minus
- *   #tag    — word prefixed with # maps to a Category
- *   name    — everything else, joined with spaces
- *
- * Examples:
- *   "120 pizza #food"     → expense ₹120  "pizza"   FOOD
- *   "pizza 120 #food"     → expense ₹120  "pizza"   FOOD
- *   "#food pizza 120"     → expense ₹120  "pizza"   FOOD
- *   "salary 5000 #income" → income  ₹5000 "salary"  OTHER  (type=INCOME, #income is not a category)
- *   "-500 refund"         → income  ₹500  "refund"  OTHER
- *   "120"                 → expense ₹120  "Expense" OTHER
- */
+/** Tokens may appear in any order. The first number is the amount, later numbers belong to the title. */
 class ParseQuickEntryUseCase {
+    sealed interface ParseResult {
+        data class Valid(val transaction: Transaction) : ParseResult
+        data class Invalid(val message: String) : ParseResult
+    }
 
-    private val numberPattern = Regex("""^-?\d+(?:\.\d+)?$""")
+    private val number = Regex("""-?[0-9]+(?:[.][0-9]{1,2})?""")
+    private val numericToken = Regex("""[+.,0-9-]+""")
+    private val whitespace = Regex("""[\s\p{Z}]+""")
+    private val maxAmount = BigDecimal("999999999.99")
 
-    data class ParseResult(val transaction: Transaction, val error: String? = null)
+    operator fun invoke(input: String): ParseResult {
+        if (input.isBlank()) return ParseResult.Invalid("Enter an amount and title")
+        var amount: BigDecimal? = null
+        var category = Category.OTHER
+        var income = false
+        val title = mutableListOf<String>()
 
-    operator fun invoke(input: String): ParseResult? {
-        val trimmed = input.trim()
-        if (trimmed.isBlank()) return null
-
-        var amountRaw: String? = null
-        var categorySlug: String? = null
-        val nameParts = mutableListOf<String>()
-
-        for (token in trimmed.split(Regex("""\s+"""))) {
+        for (token in input.trim().split(whitespace)) {
             when {
-                token.startsWith("#") -> {
-                    // Last #tag wins if user types more than one
-                    val slug = token.removePrefix("#")
-                    if (slug.isNotBlank()) categorySlug = slug
+                token.equals("#income", ignoreCase = true) -> income = true
+                token.startsWith('#') -> {
+                    val slug = token.drop(1)
+                    category = Category.entries.firstOrNull { it.name.equals(slug, ignoreCase = true) }
+                        ?: return ParseResult.Invalid("Unknown category. Try #food or #shopping")
                 }
-                token.matches(numberPattern) -> {
-                    // First number is the amount; subsequent numbers become part of name
-                    if (amountRaw == null) amountRaw = token else nameParts += token
+                amount == null && number.matches(token) -> {
+                    if (token.length > 32) return ParseResult.Invalid("Amount is too large")
+                    val value = BigDecimal(token)
+                    if (value.signum() == 0) return ParseResult.Invalid("Amount must be greater than zero")
+                    if (value.abs() > maxAmount) return ParseResult.Invalid("Maximum amount is $maxAmount")
+                    income = income || value.signum() < 0
+                    amount = value.abs()
                 }
-                else -> nameParts += token
+                numericToken.matches(token) && token.any { it.isDigit() } && !number.matches(token) ->
+                    return ParseResult.Invalid("Use an amount like 120 or 250.50")
+                else -> title += token
             }
         }
 
-        val amount = amountRaw?.toDoubleOrNull() ?: return ParseResult(
-            transaction = Transaction(amount = 0.0, title = trimmed, category = Category.OTHER.name.lowercase()),
-            error = "Add an amount — e.g. coffee 120 #food"
-        )
-
-        val absAmount = Math.abs(amount)
-        val isIncomeSlug = categorySlug?.lowercase() == "income"
-        val category = when {
-            categorySlug.isNullOrBlank() || isIncomeSlug -> Category.OTHER
-            else -> Category.fromSlug(categorySlug)
-        }
-        val type = if (isIncomeSlug || amount < 0) TransactionType.INCOME else TransactionType.EXPENSE
-        val title = nameParts.joinToString(" ").ifBlank { if (type == TransactionType.INCOME) "Income" else "Expense" }
-
-        return ParseResult(
-            transaction = Transaction(
-                amount   = absAmount,
-                title    = title,
+        val value = amount ?: return ParseResult.Invalid("Add an amount, e.g. 120 coffee #food")
+        if (title.isEmpty()) return ParseResult.Invalid("Add a transaction title")
+        return ParseResult.Valid(
+            Transaction(
+                amount = value.toDouble(),
+                title = title.joinToString(" "),
                 category = category.name.lowercase(),
-                type     = type
+                type = if (income) TransactionType.INCOME else TransactionType.EXPENSE
             )
         )
     }

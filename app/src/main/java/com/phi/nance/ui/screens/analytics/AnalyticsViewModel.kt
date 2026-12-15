@@ -3,6 +3,7 @@ package com.phi.nance.ui.screens.analytics
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.phi.nance.domain.model.sumMoney
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.domain.model.Category
 import com.phi.nance.domain.model.TransactionType
@@ -68,12 +69,12 @@ class AnalyticsViewModel(
         val monthlyExpense = withKey
             .filter { (tx, _) -> tx.type == TransactionType.EXPENSE }
             .groupBy { (_, k) -> k }
-            .mapValues { e -> e.value.sumOf { (tx, _) -> tx.amount } }
+            .mapValues { e -> e.value.sumMoney { (tx, _) -> tx.amount } }
 
         val monthlyIncome = withKey
             .filter { (tx, _) -> tx.type == TransactionType.INCOME }
             .groupBy { (_, k) -> k }
-            .mapValues { e -> e.value.sumOf { (tx, _) -> tx.amount } }
+            .mapValues { e -> e.value.sumMoney { (tx, _) -> tx.amount } }
 
         val avgExpense = if (monthlyExpense.isEmpty()) 0.0 else monthlyExpense.values.average()
         val avgIncome  = if (monthlyIncome.isEmpty())  0.0 else monthlyIncome.values.average()
@@ -91,13 +92,13 @@ class AnalyticsViewModel(
         }
 
         // Pie charts (percentage breakdown)
-        val totalExpense = expenses.sumOf { it.amount }
-        val totalIncome  = income.sumOf { it.amount }
+        val totalExpense = expenses.sumMoney { it.amount }
+        val totalIncome  = income.sumMoney { it.amount }
 
         val expensePie = expenses
             .groupBy { Category.fromSlug(it.category) }
             .map { (cat, txs) ->
-                val pct = if (totalExpense > 0) txs.sumOf { it.amount } / totalExpense * 100 else 0.0
+                val pct = if (totalExpense > 0) txs.sumMoney { it.amount } / totalExpense * 100 else 0.0
                 PieChartData(
                     label = cat.label,
                     data  = pct,
@@ -110,7 +111,7 @@ class AnalyticsViewModel(
         val incomePie = income
             .groupBy { Category.fromSlug(it.category) }
             .map { (cat, txs) ->
-                val pct = if (totalIncome > 0) txs.sumOf { it.amount } / totalIncome * 100 else 0.0
+                val pct = if (totalIncome > 0) txs.sumMoney { it.amount } / totalIncome * 100 else 0.0
                 PieChartData(
                     label = cat.label,
                     data  = pct,
@@ -131,7 +132,7 @@ class AnalyticsViewModel(
                     k == key &&
                     tx.type == TransactionType.EXPENSE &&
                     Category.fromSlug(tx.category) == cat
-                }.sumOf { (tx, _) -> tx.amount }
+                }.sumMoney { (tx, _) -> tx.amount }
             }
             ExpenseCategoriesComparison(
                 label  = cat.label,

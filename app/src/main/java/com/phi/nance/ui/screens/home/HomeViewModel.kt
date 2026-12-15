@@ -1,7 +1,9 @@
 package com.phi.nance.ui.screens.home
 
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.phi.nance.domain.model.sumMoney
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.data.datastore.UserPreferences
 import com.phi.nance.domain.model.Account
@@ -128,9 +130,9 @@ class HomeViewModel(
 
         // Global (all-account) expenses — used for cap comparison
         val allExpenses = txns.filter { it.type == TransactionType.EXPENSE }
-        val globalDailyExpenses   = allExpenses.filter { it.timestamp >= dayStart   }.sumOf { it.amount }
-        val globalMonthlyExpenses = allExpenses.filter { it.timestamp >= monthStart }.sumOf { it.amount }
-        val globalYearlyExpenses  = allExpenses.filter { it.timestamp >= yearStart  }.sumOf { it.amount }
+        val globalDailyExpenses   = allExpenses.filter { it.timestamp >= dayStart   }.sumMoney { it.amount }
+        val globalMonthlyExpenses = allExpenses.filter { it.timestamp >= monthStart }.sumMoney { it.amount }
+        val globalYearlyExpenses  = allExpenses.filter { it.timestamp >= yearStart  }.sumMoney { it.amount }
 
         // Account-filtered for display counter
         val filtered = if (selectedAccountId == 0L) txns
@@ -139,13 +141,13 @@ class HomeViewModel(
         val expenses = filtered.filter { it.type == TransactionType.EXPENSE }
         val income   = filtered.filter { it.type == TransactionType.INCOME  }
 
-        val yearlyExpenses  = expenses.filter { it.timestamp >= yearStart  }.sumOf { it.amount }
-        val monthlyExpenses = expenses.filter { it.timestamp >= monthStart }.sumOf { it.amount }
-        val dailyExpenses   = expenses.filter { it.timestamp >= dayStart   }.sumOf { it.amount }
+        val yearlyExpenses  = expenses.filter { it.timestamp >= yearStart  }.sumMoney { it.amount }
+        val monthlyExpenses = expenses.filter { it.timestamp >= monthStart }.sumMoney { it.amount }
+        val dailyExpenses   = expenses.filter { it.timestamp >= dayStart   }.sumMoney { it.amount }
 
-        val yearlyIncome  = income.filter { it.timestamp >= yearStart  }.sumOf { it.amount }
-        val monthlyIncome = income.filter { it.timestamp >= monthStart }.sumOf { it.amount }
-        val dailyIncome   = income.filter { it.timestamp >= dayStart   }.sumOf { it.amount }
+        val yearlyIncome  = income.filter { it.timestamp >= yearStart  }.sumMoney { it.amount }
+        val monthlyIncome = income.filter { it.timestamp >= monthStart }.sumMoney { it.amount }
+        val dailyIncome   = income.filter { it.timestamp >= dayStart   }.sumMoney { it.amount }
 
         val active   = friends.filter { !it.settled }
         val owedToMe = active.filter { it.amountOwed > 0 }.sumOf {  it.amountOwed }
@@ -203,26 +205,36 @@ class HomeViewModel(
         _quickEntryError.value = null
     }
 
+    // Both the IME and the submit button dispatch on the main thread.
+    private var savingQuickEntry = false
+
     fun submitQuickEntry() {
-        val text = _quickEntryText.value.trim()
-        if (text.isBlank()) return
-
-        val result = parseQuickEntry(text)
-        if (result == null || result.error != null) {
-            _quickEntryError.value = result?.error ?: "Invalid format. Try: 120 coffee #food"
-            return
-        }
-
-        viewModelScope.launch {
-            val acctId = when {
-                _quickEntryAccountId.value > 0L -> _quickEntryAccountId.value
-                _selectedAccountId.value > 0L   -> _selectedAccountId.value
-                else                            -> accountsState.value.firstOrNull()?.id ?: 0L
+        if (savingQuickEntry) return
+        val text = _quickEntryText.value
+        val transaction = when (val result = parseQuickEntry(text)) {
+            is ParseQuickEntryUseCase.ParseResult.Invalid -> {
+                _quickEntryError.value = result.message
+                return
             }
-            addTransaction(result.transaction.copy(accountId = acctId))
-            _quickEntryText.value  = ""
-            _quickEntryError.value = null
-            _snackbarMessage.value = "\"${result.transaction.title}\" added"
+            is ParseQuickEntryUseCase.ParseResult.Valid -> result.transaction
+        }
+        val accountId = _quickEntryAccountId.value.takeIf { it > 0 }
+            ?: _selectedAccountId.value.takeIf { it > 0 }
+            ?: accountsState.value.firstOrNull()?.id ?: 0L
+
+        savingQuickEntry = true
+        viewModelScope.launch {
+            try {
+                addTransaction(transaction.copy(accountId = accountId))
+                if (_quickEntryText.value == text) onQuickEntryChange("")
+                _snackbarMessage.value = "\"${transaction.title}\" added"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _snackbarMessage.value = "Could not save transaction. Please try again."
+            } finally {
+                savingQuickEntry = false
+            }
         }
     }
 

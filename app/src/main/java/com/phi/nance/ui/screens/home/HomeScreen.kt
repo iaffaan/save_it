@@ -95,9 +95,7 @@ import com.phi.nance.ui.theme.PhiBlueAccent
 import com.phi.nance.ui.theme.PhiShimmer
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.phi.nance.ui.components.formatDate
 import com.phi.nance.domain.model.Category
 import com.phi.nance.domain.model.Recurrence
 import com.phi.nance.domain.model.Transaction
@@ -182,7 +180,7 @@ fun HomeScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             val dateAlpha = 1f - (scrollBehavior.state.collapsedFraction * 2f).coerceIn(0f, 1f)
                             Text(
-                                text     = SimpleDateFormat("EEEE, d MMM", LocalLocale.current.platformLocale).format(Date()),
+                                text     = formatDate(System.currentTimeMillis(), "EEEE, d MMM", LocalLocale.current.platformLocale),
                                 style    = MaterialTheme.typography.labelLarge,
                                 color    = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.graphicsLayer { alpha = dateAlpha }
@@ -763,7 +761,7 @@ private fun AddTransactionSheet(
             Spacer(Modifier.height(4.dp))
 
             OutlinedTextField(
-                value         = SimpleDateFormat("d MMM yyyy", LocalLocale.current.platformLocale).format(Date(timestamp)),
+                value         = formatDate(timestamp, "d MMM yyyy", LocalLocale.current.platformLocale),
                 onValueChange = {},
                 readOnly      = true,
                 label         = { Text("Date") },
@@ -960,7 +958,7 @@ private fun TransactionDetailSheet(
             }
 
             OutlinedTextField(
-                value         = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(timestamp)),
+                value         = formatDate(timestamp, "d MMM yyyy"),
                 onValueChange = {},
                 readOnly      = true,
                 label         = { Text("Date") },

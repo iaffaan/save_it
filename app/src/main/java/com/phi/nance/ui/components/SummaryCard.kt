@@ -184,7 +184,7 @@ fun SummaryCard(
 
             // ── Animated counter ─────────────────────────────────────────────
             Text(
-                text  = "${formatAmount(animatedExpense.value.toDouble())} $currency",
+                text  = formatCurrency(if (animatedExpense.isRunning) animatedExpense.value.toDouble() else expense, currency),
                 style = MaterialTheme.typography.displaySmall.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize   = 40.sp
@@ -214,7 +214,7 @@ fun SummaryCard(
                             color = Color.White
                         )
                         Text(
-                            "$currency ${formatAmount(cap)}",
+                            formatCurrency(cap, currency),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White
                         )

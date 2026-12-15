@@ -40,7 +40,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.phi.nance.ui.components.formatAmount
+import com.phi.nance.ui.components.formatCurrency
 import ir.ehsannarmani.compose_charts.LineChart
 import ir.ehsannarmani.compose_charts.PieChart
 import ir.ehsannarmani.compose_charts.RowChart
@@ -113,13 +113,13 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = koinViewModel()) {
                 ) {
                     AvgSummaryCard(
                         title    = "Avg Monthly\nExpenses",
-                        value    = "${state.currency} ${formatAmount(state.avgMonthlyExpenditure)}",
+                        value    = formatCurrency(state.avgMonthlyExpenditure, state.currency),
                         brush    = Brush.linearGradient(listOf(Color(0xFFB83B18), Color(0xFFFA6539))),
                         modifier = Modifier.weight(1f)
                     )
                     AvgSummaryCard(
                         title    = "Avg Monthly\nIncome",
-                        value    = "${state.currency} ${formatAmount(state.avgMonthlyIncome)}",
+                        value    = formatCurrency(state.avgMonthlyIncome, state.currency),
                         brush    = Brush.linearGradient(listOf(Color(0xFF0B7AD4), Color(0xFF4FAEFF))),
                         modifier = Modifier.weight(1f)
                     )
